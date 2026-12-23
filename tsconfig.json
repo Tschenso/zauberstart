@@ -33,10 +33,6 @@
   "exclude": [
     "node_modules",
     "build",
-    "db",
-    "drizzle",
-    "examples",
-    "worker",
-    "drizzle.config.ts"
+    "worker"
   ]
 }
