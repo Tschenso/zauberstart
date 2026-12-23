@@ -12,15 +12,16 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title,
   description,
+  icons: { icon: `${siteUrl}/favicon.svg` },
   openGraph: {
     title,
     description,
     type: "website",
     images: [
       {
-        url: `${siteUrl}/og.png`,
-        width: 1740,
-        height: 908,
+        url: `${siteUrl}/og.jpg`,
+        width: 1200,
+        height: 629,
         alt: "Zauberstart – Magic lernen, Zug für Zug",
       },
     ],
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description,
-    images: [`${siteUrl}/og.png`],
+    images: [`${siteUrl}/og.jpg`],
   },
 };
 

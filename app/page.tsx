@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useTabNumber } from "./tab-speicher";
 
 const turnSteps = [
   {
@@ -48,13 +49,13 @@ const turnSteps = [
   {
     short: "Schaden",
     title: "8. Kampfschaden",
-    text: "Angreifer und Blocker fügen ihren Schaden gleichzeitig zu. Erstschlag kann ein zusätzliches Schadenssegment erzeugen.",
+    text: "Angreifer und Blocker fügen ihren Schaden gleichzeitig zu. Erstschlag kann ein zusätzliches Schadenssegment erzeugen. Danach endet der Kampf.",
     cue: "Schaden verrechnen",
   },
   {
     short: "Haupt 2",
     title: "9. Zweite Hauptphase",
-    text: "Noch einmal ein Land spielen, falls du heute noch keines gespielt hast, und weitere Karten wirken.",
+    text: "Falls du in diesem Zug noch kein Land gespielt hast, kannst du es jetzt tun. Du darfst auch weitere Karten wirken.",
     cue: "Nach dem Kampf",
   },
   {
@@ -66,34 +67,34 @@ const turnSteps = [
 ];
 
 const keywordRules = [
-  { icon: "↟", term: "Fliegend", tag: "Ausweichen", text: "Kann nur von Kreaturen mit Fliegend oder Reichweite geblockt werden." },
-  { icon: "⌁", term: "Reichweite", tag: "Blocken", text: "Darf Kreaturen mit Fliegend blocken, fliegt aber nicht selbst." },
-  { icon: "→", term: "Trampelschaden", tag: "Kampf", text: "Tödlichen Schaden den Blockern zuweisen; überschüssiger Schaden geht zum angegriffenen Ziel." },
-  { icon: "Ⅰ", term: "Erstschlag", tag: "Kampf", text: "Fügt Kampfschaden vor Kreaturen ohne Erst- oder Doppelschlag zu." },
-  { icon: "Ⅱ", term: "Doppelschlag", tag: "Kampf", text: "Fügt im Erstschlagsegment und im normalen Schadenssegment Kampfschaden zu." },
-  { icon: "✦", term: "Todesberührung", tag: "Schaden", text: "Schon 1 Schaden dieser Quelle gilt für eine Kreatur als tödlich." },
-  { icon: "♥", term: "Lebensverknüpfung", tag: "Leben", text: "Wenn diese Quelle Schaden zufügt, erhält ihre kontrollierende Person ebenso viele Lebenspunkte." },
-  { icon: "◉", term: "Wachsamkeit", tag: "Angriff", text: "Die Kreatur wird beim Angreifen nicht getappt." },
-  { icon: "⚡", term: "Eile", tag: "Tempo", text: "Ignoriert Einsatzverzögerung: Sie darf sofort angreifen und ihre {T}-Fähigkeiten aktivieren." },
-  { icon: "⊘", term: "Verteidiger", tag: "Grenze", text: "Diese Kreatur kann nicht angreifen. Blocken darf sie ganz normal." },
-  { icon: "◇", term: "Unzerstörbar", tag: "Schutz", text: "Wird nicht durch tödlichen Schaden oder Effekte mit „zerstöre“ zerstört. Opfern und Exil wirken trotzdem." },
-  { icon: "⬡", term: "Fluchsicherheit", tag: "Schutz", text: "Kann nicht Ziel von Zaubersprüchen oder Fähigkeiten sein, die Gegner kontrollieren." },
-  { icon: "ₓ", term: "Abwehr", tag: "Schutz", text: "Wird sie vom Gegner als Ziel gewählt, muss dieser die angegebenen Abwehrkosten bezahlen – sonst wird der Effekt neutralisiert." },
-  { icon: "☍", term: "Bedrohlich", tag: "Blocken", text: "Kann nicht von nur einer Kreatur geblockt werden; mindestens zwei Blocker sind nötig." },
-  { icon: "✧", term: "Aufblitzen", tag: "Timing", text: "Die Karte darf gewirkt werden, als wäre sie ein Spontanzauber – also fast jederzeit bei eigener Priorität." },
-  { icon: "+1", term: "Bravour", tag: "Bonus", text: "Immer wenn du einen Nichtkreatur-Zauberspruch wirkst, erhält sie bis zum Zugende +1/+1." },
+  { icon: "↟", term: "Fliegend", en: "Flying", tag: "Ausweichen", text: "Kann nur von Kreaturen mit Fliegend oder Reichweite geblockt werden." },
+  { icon: "⌁", term: "Reichweite", en: "Reach", tag: "Blocken", text: "Darf Kreaturen mit Fliegend blocken, fliegt aber nicht selbst." },
+  { icon: "→", term: "Trampelschaden", en: "Trample", tag: "Kampf", text: "Tödlichen Schaden den Blockern zuweisen; überschüssiger Schaden geht zum angegriffenen Ziel." },
+  { icon: "Ⅰ", term: "Erstschlag", en: "First strike", tag: "Kampf", text: "Fügt Kampfschaden vor Kreaturen ohne Erst- oder Doppelschlag zu." },
+  { icon: "Ⅱ", term: "Doppelschlag", en: "Double strike", tag: "Kampf", text: "Fügt im Erstschlagsegment und im normalen Schadenssegment Kampfschaden zu." },
+  { icon: "✦", term: "Todesberührung", en: "Deathtouch", tag: "Schaden", text: "Schon 1 Schaden dieser Quelle gilt für eine Kreatur als tödlich." },
+  { icon: "♥", term: "Lebensverknüpfung", en: "Lifelink", tag: "Leben", text: "Wenn diese Quelle Schaden zufügt, erhält ihre kontrollierende Person ebenso viele Lebenspunkte." },
+  { icon: "◉", term: "Wachsamkeit", en: "Vigilance", tag: "Angriff", text: "Die Kreatur wird beim Angreifen nicht getappt." },
+  { icon: "»", term: "Eile", en: "Haste", tag: "Tempo", text: "Ignoriert Einsatzverzögerung: Sie darf sofort angreifen und Fähigkeiten mit dem Tappen-Symbol aktivieren." },
+  { icon: "⊘", term: "Verteidiger", en: "Defender", tag: "Grenze", text: "Diese Kreatur kann nicht angreifen. Blocken darf sie ganz normal." },
+  { icon: "◇", term: "Unzerstörbar", en: "Indestructible", tag: "Schutz", text: "Wird nicht durch tödlichen Schaden oder Effekte mit „zerstöre“ zerstört. Opfern und Exil wirken trotzdem." },
+  { icon: "⬡", term: "Fluchsicher", en: "Hexproof", tag: "Schutz", text: "Kann nicht Ziel von Zaubersprüchen oder Fähigkeiten sein, die Gegner kontrollieren." },
+  { icon: "◈", term: "Abwehr", en: "Ward", tag: "Schutz", text: "Wählt ein Gegner sie als Ziel, muss er die angegebenen Abwehrkosten bezahlen – sonst wird sein Zauberspruch oder seine Fähigkeit neutralisiert." },
+  { icon: "☍", term: "Bedrohlich", en: "Menace", tag: "Blocken", text: "Kann nicht von nur einer Kreatur geblockt werden; mindestens zwei Blocker sind nötig." },
+  { icon: "✧", term: "Aufblitzen", en: "Flash", tag: "Timing", text: "Die Karte darf gewirkt werden, als wäre sie ein Spontanzauber – also fast jederzeit bei eigener Priorität." },
+  { icon: "+1", term: "Bravour", en: "Prowess", tag: "Bonus", text: "Immer wenn du einen Nichtkreatur-Zauberspruch wirkst, erhält sie bis zum Zugende +1/+1." },
 ];
 
 const basicRules = [
   {
     n: "01",
     title: "Ziel",
-    text: "Bringe die gegnerischen Lebenspunkte von 20 auf 0. Auch wer aus einer leeren Bibliothek ziehen muss oder 10 Giftmarken hat, verliert.",
+    text: "Bringe die gegnerischen Lebenspunkte von 20 auf 0. Auch wer aus einer leeren Bibliothek ziehen muss oder mindestens 10 Giftmarken hat, verliert.",
   },
   {
     n: "02",
     title: "Start",
-    text: "Mische, ziehe sieben Karten und bestimme, wer beginnt. Bei einem Mulligan ziehst du erneut sieben und legst danach je Mulligan eine Karte unter die Bibliothek.",
+    text: "Bestimmt zuerst, wer beginnt. Dann mischen alle und ziehen sieben Karten. Bei einem Mulligan mischst du die Hand zurück, ziehst erneut sieben und legst danach je Mulligan eine Karte unter die Bibliothek.",
   },
   {
     n: "03",
@@ -103,7 +104,7 @@ const basicRules = [
   {
     n: "04",
     title: "Karten wirken",
-    text: "Bezahle die Manakosten, wähle nötige Ziele und lege den Zauberspruch auf den Stapel. Spontanzauber sind flexibler als Hexereien.",
+    text: "Lege die Karte auf den Stapel, wähle nötige Ziele und bezahle die Manakosten. Spontanzauber gehen fast jederzeit, andere Karten normalerweise nur in deiner Hauptphase bei leerem Stapel.",
   },
   {
     n: "05",
@@ -118,25 +119,29 @@ const basicRules = [
 ];
 
 function LifeCounter({
+  id,
   name,
   accent,
 }: {
+  id: string;
   name: string;
   accent: "sun" | "mint";
 }) {
-  const [life, setLife] = useState(20);
-  const change = (amount: number) => setLife((value) => Math.max(0, value + amount));
+  const [life, setLife] = useTabNumber(id, 20);
+  // Werte unter 0 bleiben stehen, damit ein Vertippen mit der Gegentaste aufgeht.
+  const change = (amount: number) => setLife((value) => value + amount);
 
   return (
     <div className={`life-card ${accent}`}>
       <div className="life-head">
         <span>{name}</span>
-        <button className="reset-mini" onClick={() => setLife(20)} aria-label={`${name} auf 20 zurücksetzen`}>
-          ↻ Reset
+        <button className="reset-mini" onClick={() => setLife(() => 20)} aria-label={`Zurücksetzen auf 20 für ${name}`}>
+          <span aria-hidden="true">↻</span> Zurücksetzen
         </button>
       </div>
-      <output className="life-value" aria-live="polite">{life}</output>
-      <div className="life-controls" aria-label={`Lebenspunkte für ${name}`}>
+      <output className="life-value" aria-live="polite">{life < 0 ? `−${-life}` : life}</output>
+      <p className="life-note">{life <= 0 ? "0 oder weniger Leben: verloren" : ""}</p>
+      <div className="life-controls" role="group" aria-label={`Lebenspunkte für ${name}`}>
         <button onClick={() => change(-5)} aria-label="Fünf Lebenspunkte abziehen">−5</button>
         <button onClick={() => change(-1)} aria-label="Einen Lebenspunkt abziehen">−1</button>
         <button onClick={() => change(1)} aria-label="Einen Lebenspunkt hinzufügen">+1</button>
@@ -147,20 +152,45 @@ function LifeCounter({
 }
 
 export default function Home() {
-  const [turnIndex, setTurnIndex] = useState(0);
+  const [storedTurn, setTurnIndex] = useTabNumber("schritt", 0);
+  const turnIndex = turnSteps[storedTurn] ? storedTurn : 0;
+  const railRef = useRef<HTMLDivElement>(null);
   const [ruleSearch, setRuleSearch] = useState("");
 
   const filteredKeywords = useMemo(() => {
     const query = ruleSearch.trim().toLocaleLowerCase("de");
     if (!query) return keywordRules;
     return keywordRules.filter((rule) =>
-      `${rule.term} ${rule.tag} ${rule.text}`.toLocaleLowerCase("de").includes(query),
+      `${rule.term} ${rule.en} ${rule.tag} ${rule.text}`.toLocaleLowerCase("de").includes(query),
     );
   }, [ruleSearch]);
 
   const nextStep = () => setTurnIndex((value) => (value + 1) % turnSteps.length);
   const previousStep = () =>
     setTurnIndex((value) => (value - 1 + turnSteps.length) % turnSteps.length);
+
+  // Auf dem Handy passt die Schrittleiste nicht ganz ins Bild: Der aktive
+  // Schritt wird waagerecht mitgeführt, ohne die Seite zu verschieben.
+  useEffect(() => {
+    const rail = railRef.current;
+    const tab = rail?.children[turnIndex] as HTMLElement | undefined;
+    if (!rail || !tab) return;
+    rail.scrollLeft = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2;
+  }, [turnIndex]);
+
+  const onRailKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const last = turnSteps.length - 1;
+    const target = {
+      ArrowRight: turnIndex === last ? 0 : turnIndex + 1,
+      ArrowLeft: turnIndex === 0 ? last : turnIndex - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    setTurnIndex(() => target);
+    (railRef.current?.children[target] as HTMLElement | undefined)?.focus();
+  };
 
   return (
     <main>
@@ -170,12 +200,13 @@ export default function Home() {
           <span>ZAUBERSTART</span>
         </a>
         <nav aria-label="Seitennavigation">
+          <a href="#zaehler">Leben</a>
           <a href="#zug">Zug</a>
           <a href="#grundlagen">Grundlagen</a>
           <a href="#begriffe">Kartenregeln</a>
         </nav>
         <button className="quick-link print-trigger" onClick={() => window.print()}>
-          Druckansicht <span>⌁</span>
+          Drucken
         </button>
       </header>
 
@@ -210,7 +241,7 @@ export default function Home() {
             <strong>Lesen schlägt Erinnern.</strong>
             <p>Der Text auf einer Karte darf die normalen Regeln verändern. Was auf der Karte steht, gilt.</p>
             <div className="card-rule" />
-            <small>Bei Widerspruch: die genauere Regel gewinnt.</small>
+            <small>Sagt ein Text „darf“ und ein anderer „kann nicht“, gilt „kann nicht“.</small>
           </div>
         </div>
       </section>
@@ -224,9 +255,9 @@ export default function Home() {
           <p>Standardstart: 20 Leben. Commander startet meist mit 40.</p>
         </div>
         <div className="counter-grid">
-          <LifeCounter name="Spieler:in 1" accent="sun" />
+          <LifeCounter id="leben-1" name="Spieler:in 1" accent="sun" />
           <div className="versus">VS</div>
-          <LifeCounter name="Spieler:in 2" accent="mint" />
+          <LifeCounter id="leben-2" name="Spieler:in 2" accent="mint" />
         </div>
       </section>
 
@@ -240,13 +271,16 @@ export default function Home() {
         </div>
 
         <div className="turn-board">
-          <div className="phase-rail" role="tablist" aria-label="Zugschritte">
+          <div className="phase-rail" role="tablist" aria-label="Zugschritte" ref={railRef} onKeyDown={onRailKey}>
             {turnSteps.map((step, index) => (
               <button
                 key={step.short}
                 className={turnIndex === index ? "active" : ""}
-                onClick={() => setTurnIndex(index)}
+                onClick={() => setTurnIndex(() => index)}
                 role="tab"
+                id={`schritt-${index + 1}`}
+                aria-controls="schritt-text"
+                tabIndex={turnIndex === index ? 0 : -1}
                 aria-selected={turnIndex === index}
               >
                 <span>{String(index + 1).padStart(2, "0")}</span>
@@ -257,7 +291,7 @@ export default function Home() {
 
           <div className="phase-detail">
             <div className="phase-meta">AKTUELLER SCHRITT · {String(turnIndex + 1).padStart(2, "0")}/{turnSteps.length}</div>
-            <div className="phase-detail-grid">
+            <div className="phase-detail-grid" role="tabpanel" id="schritt-text" aria-labelledby={`schritt-${turnIndex + 1}`} aria-live="polite">
               <div>
                 <h3>{turnSteps[turnIndex].title}</h3>
                 <p>{turnSteps[turnIndex].text}</p>
@@ -310,7 +344,7 @@ export default function Home() {
               type="search"
               value={ruleSearch}
               onChange={(event) => setRuleSearch(event.target.value)}
-              placeholder="z. B. Fliegend"
+              placeholder="z. B. Fliegend oder Flying"
             />
           </div>
         </div>
@@ -319,7 +353,7 @@ export default function Home() {
             <article className="keyword-card" key={rule.term}>
               <div className="keyword-icon">{rule.icon}</div>
               <div>
-                <span>{rule.tag}</span>
+                <span>{rule.tag} · engl. <i lang="en">{rule.en}</i></span>
                 <h3>{rule.term}</h3>
                 <p>{rule.text}</p>
               </div>
@@ -327,7 +361,7 @@ export default function Home() {
           ))}
         </div>
         {filteredKeywords.length === 0 && (
-          <div className="empty-state">Kein Treffer. Probiere „Kampf“, „Schutz“ oder „Fliegend“.</div>
+          <div className="empty-state" role="status">Kein Treffer. Probiere „Kampf“, „Schutz“ oder „Fliegend“.</div>
         )}
       </section>
 
@@ -368,7 +402,7 @@ export default function Home() {
           </div>
           <div className="print-rule">
             <strong>Goldene Regel</strong>
-            <p>Widerspricht ein Kartentext den normalen Regeln, gilt der Kartentext.</p>
+            <p>Widerspricht ein Kartentext den normalen Regeln, gilt der Kartentext. „Kann nicht“ schlägt „darf“.</p>
           </div>
         </header>
 
@@ -414,7 +448,7 @@ export default function Home() {
               <article key={rule.term}>
                 <span className="print-icon">{rule.icon}</span>
                 <div>
-                  <h3>{rule.term}</h3>
+                  <h3>{rule.term} <small lang="en">{rule.en}</small></h3>
                   <p>{rule.text}</p>
                 </div>
               </article>
@@ -425,7 +459,7 @@ export default function Home() {
             <h2>Vier Merksätze</h2>
             <div>
               <p><strong>Deckbau:</strong> mindestens 60 Karten, höchstens vier mit gleichem Namen – außer Standardländern.</p>
-              <p><strong>Einsatzverzögerung:</strong> Neu gespielte Kreaturen dürfen sofort blocken, aber meist noch nicht angreifen oder {`{T}`}-Fähigkeiten nutzen.</p>
+              <p><strong>Einsatzverzögerung:</strong> Neu gespielte Kreaturen dürfen sofort blocken, aber meist noch nicht angreifen oder Fähigkeiten mit dem Tappen-Symbol nutzen.</p>
               <p><strong>Blockiert bleibt blockiert:</strong> Verschwindet der Blocker, trifft der Angreifer ohne Trampelschaden trotzdem nicht durch.</p>
               <p><strong>Lernpartie:</strong> Hände offen zeigen, Entscheidungen erklären und Fehler gemeinsam zurücknehmen.</p>
             </div>
@@ -434,8 +468,8 @@ export default function Home() {
           <div className="print-life">
             <h2>Lebenspunkte notieren</h2>
             <div className="print-life-grid">
-              <div><strong>Spieler:in 1</strong><span>20</span><i /></div>
-              <div><strong>Spieler:in 2</strong><span>20</span><i /></div>
+              <div><strong>Spieler:in 1</strong><span>20</span><i /><i /><i /></div>
+              <div><strong>Spieler:in 2</strong><span>20</span><i /><i /><i /></div>
             </div>
           </div>
         </div>
@@ -446,7 +480,7 @@ export default function Home() {
           <span className="brand-mark">Z</span>
           <span>ZAUBERSTART</span>
         </div>
-        <p>Eine kompakte Lernhilfe für Magic: The Gathering. Bei Turnieren und Detailfragen gelten die aktuellen offiziellen Regeln.</p>
+        <p>Inoffizielle, kostenlose Lernhilfe für Magic: The Gathering, nicht von Wizards of the Coast erstellt oder geprüft. Bei Turnieren und Detailfragen gelten die aktuellen <a href="https://magic.wizards.com/en/rules" rel="noopener noreferrer">offiziellen Regeln (englisch)</a>.</p>
         <a href="#start">Nach oben ↑</a>
       </footer>
     </main>
