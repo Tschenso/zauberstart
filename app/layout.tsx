@@ -3,7 +3,7 @@ import "./globals.css";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://zauberstart-mtg.jens-jung95.chatgpt.site";
+  "https://tschenso.github.io/zauberstart";
 const title = "Zauberstart – Magic gemeinsam lernen";
 const description =
   "Interaktive und druckbare Lernhilfe für Magic: The Gathering mit Zugphasen, Grundregeln, Kartenbegriffen und Lebenspunktezähler.";
