@@ -3,3 +3,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   workerd: true
+# vinext 0.0.50 legt image-size 2.0.2 fest; 2.0.3 behebt nur die Sicherheitsluecke.
+overrides:
+  image-size@2.0.2: 2.0.3

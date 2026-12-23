@@ -22,7 +22,7 @@ Nach erfolgreicher GitHub-Pages-Veröffentlichung:
 
 ## Entwicklung
 
-Voraussetzung: Node.js 22 oder neuer und pnpm.
+Voraussetzung: Node.js ab 22.19 und pnpm.
 
 ```bash
 pnpm install
